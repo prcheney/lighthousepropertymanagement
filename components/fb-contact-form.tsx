@@ -9,6 +9,7 @@ import { useTrackingParams } from "@/hooks/use-tracking-params";
 import { trackEvent } from "@/lib/track";
 import { useRouter } from "next/navigation";
 import { saveBookingLead } from "@/lib/booking-lead";
+import { OwnerCheck, RenterMessage, type Owner } from "./owner-check";
 
 const WEBHOOK_URL = "/api/fb-submit-form";
 
@@ -33,7 +34,8 @@ export function FBContactForm() {
     address: "",
     rentalTimeline: "",
   });
-  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error" | "address">("idle");
+  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error" | "address" | "owner">("idle");
+  const [owner, setOwner] = useState<Owner>("");
   const tracking = useTrackingParams();
   const router = useRouter();
 
@@ -45,6 +47,10 @@ export function FBContactForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (owner !== "yes") {
+      setStatus("owner");
+      return;
+    }
     // Stephanie drives to this address, so it has to start with a house number.
     if (!/^\s*\d+[A-Za-z]?\s+\S/.test(form.address)) {
       setStatus("address");
@@ -166,6 +172,11 @@ export function FBContactForm() {
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-5">
+                <OwnerCheck value={owner} onChange={(v) => { setOwner(v); if (status === "owner") setStatus("idle"); }} formName="fb_contact_form" dark />
+                {owner === "no" ? (
+                  <RenterMessage dark />
+                ) : (
+                <>
                 <input
                   type="text"
                   name="name"
@@ -246,6 +257,11 @@ export function FBContactForm() {
                     Please enter the full street address, including the house number.
                   </p>
                 )}
+                {status === "owner" && (
+                  <p className="text-center text-xs text-red-400">
+                    Please tell us whether you own this property.
+                  </p>
+                )}
                 {status === "error" && (
                   <p className="text-center text-xs text-red-400">
                     Something went wrong. Please try again.
@@ -266,7 +282,9 @@ export function FBContactForm() {
                     Licensed & Insured
                   </span>
                 </div>
-              </form>
+              </>
+        )}
+        </form>
             )}
           </div>
         </div>

@@ -7,6 +7,7 @@ import { useTrackingParams } from "@/hooks/use-tracking-params";
 import { trackEvent } from "@/lib/track";
 import { useRouter } from "next/navigation";
 import { saveBookingLead } from "@/lib/booking-lead";
+import { OwnerCheck, RenterMessage, type Owner } from "./owner-check";
 
 const WEBHOOK_URL = "/api/fb-submit-form";
 
@@ -28,7 +29,8 @@ export function FBHeroForm() {
     address: "",
     rentalTimeline: "",
   });
-  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error" | "address">("idle");
+  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error" | "address" | "owner">("idle");
+  const [owner, setOwner] = useState<Owner>("");
   const tracking = useTrackingParams();
   const router = useRouter();
 
@@ -40,6 +42,10 @@ export function FBHeroForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (owner !== "yes") {
+      setStatus("owner");
+      return;
+    }
     // Stephanie drives to this address, so it has to start with a house number.
     if (!/^\s*\d+[A-Za-z]?\s+\S/.test(form.address)) {
       setStatus("address");
@@ -145,6 +151,11 @@ export function FBHeroForm() {
           See what your property could rent for today.
         </p>
         <form className="mt-6 flex flex-col gap-3" onSubmit={handleSubmit}>
+                <OwnerCheck value={owner} onChange={(v) => { setOwner(v); if (status === "owner") setStatus("idle"); }} formName="fb_hero_form" />
+                {owner === "no" ? (
+                  <RenterMessage />
+                ) : (
+                <>
           <input
             type="text"
             name="name"
@@ -223,11 +234,18 @@ export function FBHeroForm() {
               Please enter the full street address, including the house number.
             </p>
           )}
+          {status === "owner" && (
+            <p className="text-center text-xs text-red-600">
+              Please tell us whether you own this property.
+            </p>
+          )}
           {status === "error" && (
             <p className="text-center text-xs text-red-600">
               Something went wrong. Please try again.
             </p>
           )}
+        </>
+        )}
         </form>
         <p className="mt-4 text-center text-xs text-navy/40">
           100% free. No obligation. Your PDF report arrives in seconds.
